@@ -1,8 +1,33 @@
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import assets_data
 import build_cursor
+
+
+class BootstrapTests(unittest.TestCase):
+    def test_output_defaults_to_the_cloned_checkout(self):
+        checkout = Path(build_cursor.__file__).resolve().parent
+        self.assertEqual(Path(build_cursor.OUT), checkout)
+
+    def test_open_flag_and_output_directory_are_parsed(self):
+        args = build_cursor.parse_args(["--open", "--output", "~/cursor-view"])
+        self.assertTrue(args.open_after_build)
+        self.assertEqual(args.output, "~/cursor-view")
+
+    def test_open_index_uses_a_safe_file_url(self):
+        opener = mock.Mock(return_value=True)
+        url = build_cursor.open_index("/tmp/cursor sessions", opener=opener)
+        expected = Path("/tmp/cursor sessions/index.html").resolve().as_uri()
+        self.assertEqual(url, expected)
+        self.assertIn("cursor%20sessions", url)
+        opener.assert_called_once_with(url)
+
+    def test_missing_cursor_storage_has_first_run_guidance(self):
+        with mock.patch.object(build_cursor, "GLOBAL_DB", "/missing/state.vscdb"):
+            with self.assertRaisesRegex(SystemExit, "Open Cursor on this Mac"):
+                build_cursor.main()
 
 
 class CostAccountingTests(unittest.TestCase):

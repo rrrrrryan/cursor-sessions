@@ -14,10 +14,29 @@ the site is opened directly with `file://` and local storage is scoped per file.
 also creates **`palette.html`**, an interactive reference for every light/dark UI, mascot,
 terminal, and diff token.
 
-## Use it
+## First run
 
-Open **`index.html`** (double-click, or `open index.html`). No server needed.
-Rebuild after new chats: `python3 build_cursor.py`
+The generated site contains private local conversation data, so `index.html`, `s/`, and
+`assets/` are intentionally absent from Git and created separately on each machine.
+After cloning, run:
+
+```bash
+cd cursor-sessions
+python3 build_cursor.py --open
+```
+
+That command reads this Mac's Cursor storage, generates the private site inside the
+current checkout, and opens `index.html` in the default browser. The builder uses only
+the Python 3 standard library and works no matter where the repository was cloned.
+
+Cursor must have been opened on the Mac and have local conversation data. If its storage
+does not exist yet, the builder explains what to do and exits without generating a site.
+
+## Refresh it
+
+Re-run `python3 build_cursor.py --open` after new chats accumulate. Leave off `--open`
+when you only want to rebuild. No server is required; the generated pages work directly
+over `file://`.
 
 Reads Cursor's local SQLite only (no network):
 - `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` — conversations
