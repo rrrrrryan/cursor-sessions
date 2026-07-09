@@ -14,9 +14,10 @@ file/codebase context, plan credits, or Cursor's final billed usage.
 
 Rebuild any time:  python3 build_cursor.py
 """
-import os, re, json, html, glob, shutil, sqlite3, tempfile, urllib.parse
+import argparse, os, re, json, html, glob, shutil, sqlite3, tempfile, urllib.parse, webbrowser
 from collections import Counter
 from datetime import datetime
+from pathlib import Path
 
 from assets_data import (BASE_CSS, INDEX_CSS, INDEX_JS, PALETTE_CSS, PALETTE_JS,
                          TXN_CSS, TXN_JS, THEME_HEAD, THEME_BTN)  # shared design system
@@ -26,7 +27,8 @@ SOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
 CUR  = os.path.join(HOME, "Library", "Application Support", "Cursor", "User")
 GLOBAL_DB = os.path.join(CUR, "globalStorage", "state.vscdb")
 WS_DIR    = os.path.join(CUR, "workspaceStorage")
-OUT  = os.path.join(HOME, "code", "cursor-sessions")
+# Generated pages belong beside this script, wherever the repository was cloned.
+OUT = SOURCE_DIR
 
 # ---- visible-text cost profiles, USD per 1M tokens -----------------------
 # Cursor's local model ids are not a billing ledger. These profiles only improve
@@ -478,9 +480,42 @@ def build_palette():
     )
 
 # ---------------------------------------------------------------------------
-def main():
+def index_url(output_dir=OUT):
+    return Path(output_dir, "index.html").expanduser().resolve().as_uri()
+
+
+def open_index(output_dir=OUT, opener=None):
+    """Open the generated index and return its file URL."""
+    url = index_url(output_dir)
+    opened = (opener or webbrowser.open)(url)
+    if not opened:
+        print(f"Could not open a browser automatically. Open this URL instead:\n{url}")
+    return url
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Build a private local browser for this Mac's Cursor conversations."
+    )
+    parser.add_argument(
+        "--open", dest="open_after_build", action="store_true",
+        help="open the generated index in the default browser",
+    )
+    parser.add_argument(
+        "--output", default=OUT, metavar="DIR",
+        help="generated output directory (default: this repository)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(open_after_build=False, output_dir=OUT):
+    output_dir = os.path.abspath(os.path.expanduser(os.fspath(output_dir)))
     if not os.path.exists(GLOBAL_DB):
-        raise SystemExit(f"Cursor storage not found at {GLOBAL_DB}")
+        raise SystemExit(
+            f"Cursor storage was not found at:\n  {GLOBAL_DB}\n\n"
+            "Open Cursor on this Mac and start at least one conversation, then rerun:\n"
+            "  python3 build_cursor.py --open"
+        )
     print("Reading Cursor storage…")
     fmap = folder_map()
     db, tmp = snapshot_global()
@@ -495,12 +530,12 @@ def main():
         except Exception:
             return None
 
-    os.makedirs(os.path.join(OUT, "assets"), exist_ok=True)
-    os.makedirs(os.path.join(OUT, "assets", "mascots"), exist_ok=True)
-    os.makedirs(os.path.join(OUT, "s"), exist_ok=True)
+    os.makedirs(os.path.join(output_dir, "assets"), exist_ok=True)
+    os.makedirs(os.path.join(output_dir, "assets", "mascots"), exist_ok=True)
+    os.makedirs(os.path.join(output_dir, "s"), exist_ok=True)
     for mascot_name in MASCOT_ASSETS:
         mascot_src = os.path.join(SOURCE_DIR, "source_assets", "mascots", mascot_name)
-        mascot_dst = os.path.join(OUT, "assets", "mascots", mascot_name)
+        mascot_dst = os.path.join(output_dir, "assets", "mascots", mascot_name)
         if not os.path.exists(mascot_src):
             raise SystemExit(f"Mascot asset not found at {mascot_src}")
         if os.path.abspath(mascot_src) != os.path.abspath(mascot_dst):
@@ -523,7 +558,7 @@ def main():
         if s["n_user"] == 0 and s["n_asst"] == 0:
             continue
         kept += 1
-        with open(os.path.join(OUT, "s", cid + ".html"), "w") as fh:
+        with open(os.path.join(output_dir, "s", cid + ".html"), "w") as fh:
             fh.write(build_txn(s))
 
         rkey = folder or "(no project)"
@@ -548,20 +583,25 @@ def main():
     span = f"{fmt_dt(all_first)} – {fmt_dt(all_last)}" if all_first and all_last else ""
     sj = json.dumps(manifest, separators=(",", ":"), ensure_ascii=False)
     rj = json.dumps(repos, separators=(",", ":"), ensure_ascii=False)
-    with open(os.path.join(OUT, "index.html"), "w") as fh:
+    with open(os.path.join(output_dir, "index.html"), "w") as fh:
         fh.write(build_index(sj, rj, kept, len(repos), span, grand_total))
-    with open(os.path.join(OUT, "palette.html"), "w") as fh:
+    with open(os.path.join(output_dir, "palette.html"), "w") as fh:
         fh.write(build_palette())
 
     for name, data in [("base.css", BASE_CSS), ("index.css", INDEX_CSS), ("index.js", INDEX_JS),
                        ("transcript.css", TXN_CSS), ("transcript.js", TXN_JS),
                        ("palette.css", PALETTE_CSS), ("palette.js", PALETTE_JS)]:
-        with open(os.path.join(OUT, "assets", name), "w") as fh:
+        with open(os.path.join(output_dir, "assets", name), "w") as fh:
             fh.write(data)
 
     print(f"Done. {kept} conversations in {len(repos)} projects.")
     print(f"Est. total (rough): {fmt_cost(grand_total)}")
-    print(f"Open: file://{os.path.join(OUT, 'index.html')}")
+    url = index_url(output_dir)
+    print(f"Open: {url}")
+    if open_after_build:
+        open_index(output_dir)
+    return os.path.join(output_dir, "index.html")
 
 if __name__ == "__main__":
-    main()
+    args = parse_args()
+    main(open_after_build=args.open_after_build, output_dir=args.output)
