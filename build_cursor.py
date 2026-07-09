@@ -328,24 +328,30 @@ MASCOT_ASSETS = (
     "patch-light.png", "patch-dark.png",
 )
 
-CURSOR_MASCOT = (
-    '<button class="cursor-mascot" data-mascot-toggle type="button" '
-    'aria-label="Pointer, the Cursor mascot. Click to meet Caret." '
-    'title="Pointer, the Cursor mascot. Click to meet Caret.">'
-    '<span class="mascot-set" data-mascot-name="pointer" aria-hidden="true">'
-    '<img class="mascot-light" src="assets/mascots/pointer-light.png" alt="" width="458" height="640">'
-    '<img class="mascot-dark" src="assets/mascots/pointer-dark.png" alt="" width="457" height="640">'
-    '</span>'
-    '<span class="mascot-set" data-mascot-name="caret" aria-hidden="true">'
-    '<img class="mascot-light" src="assets/mascots/caret-light.png" alt="" width="640" height="560">'
-    '<img class="mascot-dark" src="assets/mascots/caret-dark.png" alt="" width="640" height="542">'
-    '</span>'
-    '<span class="mascot-set" data-mascot-name="patch" aria-hidden="true">'
-    '<img class="mascot-light" src="assets/mascots/patch-light.png" alt="" width="581" height="640">'
-    '<img class="mascot-dark" src="assets/mascots/patch-dark.png" alt="" width="592" height="640">'
-    '</span>'
-    '</button>'
-)
+def cursor_mascot(asset_root, compact=False):
+    root = asset_root.rstrip("/")
+    cls = "cursor-mascot compact" if compact else "cursor-mascot"
+    return (
+        f'<button class="{cls}" data-mascot-toggle type="button" '
+        'aria-label="Pointer, the Cursor mascot. Click to meet Caret." '
+        'title="Pointer, the Cursor mascot. Click to meet Caret.">'
+        '<span class="mascot-set" data-mascot-name="pointer" aria-hidden="true">'
+        f'<img class="mascot-light" src="{root}/pointer-light.png" alt="" width="458" height="640">'
+        f'<img class="mascot-dark" src="{root}/pointer-dark.png" alt="" width="457" height="640">'
+        '</span>'
+        '<span class="mascot-set" data-mascot-name="caret" aria-hidden="true">'
+        f'<img class="mascot-light" src="{root}/caret-light.png" alt="" width="640" height="560">'
+        f'<img class="mascot-dark" src="{root}/caret-dark.png" alt="" width="640" height="542">'
+        '</span>'
+        '<span class="mascot-set" data-mascot-name="patch" aria-hidden="true">'
+        f'<img class="mascot-light" src="{root}/patch-light.png" alt="" width="581" height="640">'
+        f'<img class="mascot-dark" src="{root}/patch-dark.png" alt="" width="592" height="640">'
+        '</span>'
+        '</button>'
+    )
+
+CURSOR_MASCOT = cursor_mascot("assets/mascots")
+TXN_MASCOT = cursor_mascot("../assets/mascots", compact=True)
 
 def build_txn(s):
     cid = s["id"]
@@ -404,7 +410,7 @@ def build_txn(s):
         "</head><body>\n<div class=\"page\">\n"
         "  <div class=\"topbar\">\n"
         "    <a class=\"back\" href=\"../index.html\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg> All conversations</a>\n"
-        f"    <div class=\"crumb\">{crumb}</div>\n    {THEME_BTN}\n  </div>\n"
+        f"    <div class=\"crumb\">{crumb}</div>\n    {TXN_MASCOT}\n    {THEME_BTN}\n  </div>\n"
         f"  <div class=\"head\"><h1>{title}</h1><div class=\"sub\">{''.join(subs)}</div></div>\n"
         "  <div class=\"meta\">\n"
         "    <div class=\"resume\">\n"

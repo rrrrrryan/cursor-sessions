@@ -8,13 +8,16 @@ import build_cursor
 class CostAccountingTests(unittest.TestCase):
     def test_theme_aware_mascot_sources(self):
         self.assertIn('data-mascot-toggle', build_cursor.CURSOR_MASCOT)
+        self.assertIn('class="cursor-mascot compact"', build_cursor.TXN_MASCOT)
         for name in ("pointer", "caret", "patch"):
             self.assertIn(f'data-mascot-name="{name}"', build_cursor.CURSOR_MASCOT)
             for theme in ("light", "dark"):
                 asset = f"{name}-{theme}.png"
                 self.assertIn(f'src="assets/mascots/{asset}"', build_cursor.CURSOR_MASCOT)
+                self.assertIn(f'src="../assets/mascots/{asset}"', build_cursor.TXN_MASCOT)
                 self.assertTrue((Path(__file__).parent / "source_assets" / "mascots" / asset).is_file())
-        self.assertIn("localStorage.getItem('cursor-mascot')", assets_data.THEME_HEAD)
+        self.assertIn('localStorage.getItem("cursor-mascot")', assets_data.THEME_HEAD)
+        self.assertIn("window.__cycleMascot", assets_data.THEME_HEAD)
         self.assertIn("m-pointer-play", assets_data.BASE_CSS)
         self.assertIn("m-caret-play", assets_data.BASE_CSS)
         self.assertIn("m-patch-play", assets_data.BASE_CSS)

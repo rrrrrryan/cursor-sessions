@@ -15,7 +15,7 @@ _DARK_VARS = """
     --card:#151515; --card2:#1d1d1d; --card-h:#252525;
     --ink:#f5f5f3; --muted:#b1b1ad; --faint:#72726e;
     --line:#2b2b2a; --line2:#41413f;
-    --accent:#fff; --accent-ink:#fff; --accent-soft:rgba(255,255,255,.105);
+    --accent:#fff; --accent-ink:#fff; --accent-soft:rgba(255,255,255,.105); --theme-delight:#f6c84a;
     --good:#0ca30c; --warn:#db9300;
     --term-accent:#6da7ec; --term-success:#0ca30c; --term-danger:#ec7e7e;
     --term-warning:#db9300; --term-pro:#a096eb;
@@ -36,7 +36,7 @@ BASE_CSS = r"""
   --card:#fff; --card2:#f2f2f0; --card-h:#eaeae8;
   --ink:#111; --muted:#5f5f5c; --faint:#92928e;
   --line:#e1e1de; --line2:#cacac6;
-  --accent:#151515; --accent-ink:#111; --accent-soft:#e9e9e7;
+  --accent:#151515; --accent-ink:#111; --accent-soft:#e9e9e7; --theme-delight:#f6c84a;
   --good:#006300; --warn:#734500;
 
   /* Claude's terminal semantic ramp, kept separate from Cursor's monochrome UI. */
@@ -184,10 +184,20 @@ code.ic{font-family:var(--mono); font-size:.88em; background:var(--card2); borde
   color:var(--muted); cursor:pointer; box-shadow:var(--shadow-sm);
   transition:color .15s ease, border-color .15s ease, background .15s ease;
 }
-.theme-toggle:hover{color:var(--accent-ink); border-color:var(--accent); background:var(--card-h);}
+.theme-toggle:hover{
+  color:var(--theme-delight);
+  border-color:color-mix(in srgb,var(--theme-delight) 58%,var(--line2));
+  background:var(--card-h);
+}
 .theme-toggle:active{transform:translateY(1px);}
 .theme-toggle:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
-.theme-toggle svg{width:17px; height:17px; display:block;}
+.theme-toggle svg{
+  width:17px; height:17px; display:block;
+  transition:transform .24s cubic-bezier(.2,.8,.2,1),filter .18s ease;
+}
+.theme-toggle:hover svg{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--theme-delight) 48%,transparent));}
+.theme-toggle:hover .ic-moon{transform:translateY(-.5px) rotate(-9deg) scale(1.04);}
+.theme-toggle:hover .ic-sun{transform:rotate(20deg) scale(1.07);}
 /* Light mode shows the moon (→ go dark); dark mode shows the sun (→ go light). */
 .theme-toggle .ic-sun{display:none;}
 :root[data-theme="dark"] .theme-toggle .ic-sun{display:block;}
@@ -303,29 +313,6 @@ INDEX_JS = r"""
 (function(){
   var S = window.SESSIONS || [], R = window.REPOS || {};
   var AV = ['#161616','#2d2d2d','#444','#5a5a5a','#707070','#868686','#383838','#646464','#4e4e4e','#242424'];
-  var MASCOTS=[['pointer','Pointer'],['caret','Caret'],['patch','Patch']];
-  var root=document.documentElement, mascotEl=document.querySelector('[data-mascot-toggle]');
-  function mascotIndex(){
-    var id=root.getAttribute('data-mascot')||'pointer';
-    for(var i=0;i<MASCOTS.length;i++)if(MASCOTS[i][0]===id)return i;
-    return 0;
-  }
-  function syncMascot(){
-    if(!mascotEl)return;
-    var i=mascotIndex(), cur=MASCOTS[i], next=MASCOTS[(i+1)%MASCOTS.length];
-    root.setAttribute('data-mascot',cur[0]);
-    var label=cur[1]+', the Cursor mascot. Click to meet '+next[1]+'.';
-    mascotEl.setAttribute('aria-label',label); mascotEl.title=label;
-  }
-  function cycleMascot(){
-    var next=MASCOTS[(mascotIndex()+1)%MASCOTS.length][0];
-    root.setAttribute('data-mascot',next);
-    try{localStorage.setItem('cursor-mascot',next);}catch(_){}
-    mascotEl.classList.remove('is-performing'); void mascotEl.offsetWidth;
-    mascotEl.classList.add('is-performing');
-    window.setTimeout(function(){mascotEl.classList.remove('is-performing');},900);
-    syncMascot();
-  }
   function avColor(k){var h=0;for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;return AV[h%AV.length];}
   function esc(s){return (s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function fmtCost(c){if(!c||c<=0)return '$0'; if(c<0.01)return '<$0.01'; if(c<1000)return '$'+c.toFixed(2); return '$'+Math.round(c).toLocaleString();}
@@ -425,8 +412,6 @@ INDEX_JS = r"""
   document.getElementById('expand').addEventListener('click',function(){document.querySelectorAll('.repo').forEach(function(s){s.classList.remove('collapsed'); state.open[s.dataset.k]=true;});});
   document.getElementById('collapse').addEventListener('click',function(){document.querySelectorAll('.repo').forEach(function(s){s.classList.add('collapsed'); state.open[s.dataset.k]=false;});});
   document.addEventListener('keydown',function(e){if(e.key==='/' && document.activeElement!==elQ){e.preventDefault(); elQ.focus();}});
-  if(mascotEl)mascotEl.addEventListener('click',cycleMascot);
-  syncMascot();
   render();
 })();
 """
@@ -444,7 +429,13 @@ TXN_CSS = r"""
 .topbar .back:hover{color:var(--accent-ink); border-color:var(--accent);}
 .topbar .crumb{font-size:12.5px; color:var(--faint); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .topbar .crumb b{color:var(--muted); font-weight:600;}
-.topbar .mascot{margin-left:auto; flex:none;}
+.topbar .cursor-mascot.compact{width:48px; height:44px; margin-left:auto; border-radius:14px;}
+.topbar .cursor-mascot.compact::before{inset:3px 1px 2px; border-radius:48% 52% 50% 50%;}
+.topbar .cursor-mascot.compact::after{top:3px; right:1px; width:4px; height:4px; box-shadow:-38px 27px 0 -1px var(--mascot-ring);}
+.topbar .cursor-mascot.compact .mascot-set[data-mascot-name="pointer"] img{width:30px; height:42px;}
+.topbar .cursor-mascot.compact .mascot-set[data-mascot-name="caret"] img{width:46px; height:38px;}
+.topbar .cursor-mascot.compact .mascot-set[data-mascot-name="patch"] img{width:41px; height:42px;}
+.topbar .theme-toggle{margin-left:0;}
 
 .head{padding:26px 0 6px;}
 .head h1{margin:0; font-size:23px; font-weight:680; letter-spacing:-.02em; line-height:1.22;}
@@ -575,19 +566,102 @@ TXN_JS = r"""
 # flash of the wrong theme), then wires the button on DOMContentLoaded. State:
 # no attribute = follow the OS; data-theme="dark"/"light" = explicit override.
 # ===========================================================================
-THEME_HEAD = (
-    "<script>(function(){var e=document.documentElement;"
-    "try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')e.setAttribute('data-theme',t);}catch(_){}"
-    "try{var m=localStorage.getItem('cursor-mascot');if(m==='pointer'||m==='caret'||m==='patch')e.setAttribute('data-mascot',m);}catch(_){}"
-    "function r(){return e.getAttribute('data-theme')||((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');}"
-    "function s(){var b=document.querySelector('[data-theme-toggle]');if(!b)return;var d=r()==='dark';"
-    "b.setAttribute('aria-pressed',d?'true':'false');var l=d?'Switch to light mode':'Switch to dark mode';"
-    "b.setAttribute('aria-label',l);b.title=l;}"
-    "window.__toggleTheme=function(){var n=r()==='dark'?'light':'dark';e.setAttribute('data-theme',n);"
-    "try{localStorage.setItem('theme',n);}catch(_){}s();};"
-    "document.addEventListener('DOMContentLoaded',function(){var b=document.querySelector('[data-theme-toggle]');"
-    "if(b)b.addEventListener('click',window.__toggleTheme);s();});})();</script>\n"
-)
+THEME_HEAD = r"""<script>
+(function(){
+  var e=document.documentElement, queryTheme="", queryMascot="";
+  try{
+    var params=new URL(location.href).searchParams;
+    queryTheme=params.get("theme")||"";
+    queryMascot=params.get("mascot")||"";
+  }catch(_){}
+  try{
+    var savedTheme=queryTheme||localStorage.getItem("theme");
+    if(savedTheme==="light"||savedTheme==="dark")e.setAttribute("data-theme",savedTheme);
+  }catch(_){if(queryTheme==="light"||queryTheme==="dark")e.setAttribute("data-theme",queryTheme);}
+  try{
+    var savedMascot=queryMascot||localStorage.getItem("cursor-mascot");
+    if(savedMascot==="pointer"||savedMascot==="caret"||savedMascot==="patch")e.setAttribute("data-mascot",savedMascot);
+  }catch(_){if(queryMascot==="pointer"||queryMascot==="caret"||queryMascot==="patch")e.setAttribute("data-mascot",queryMascot);}
+
+  var M=[["pointer","Pointer"],["caret","Caret"],["patch","Patch"]];
+  function resolvedTheme(){
+    return e.getAttribute("data-theme")||((window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light");
+  }
+  function mascotIndex(){
+    var id=e.getAttribute("data-mascot")||"pointer";
+    for(var i=0;i<M.length;i++)if(M[i][0]===id)return i;
+    return 0;
+  }
+  function syncTheme(){
+    var b=document.querySelector("[data-theme-toggle]");
+    if(!b)return;
+    var dark=resolvedTheme()==="dark", label=dark?"Switch to light mode":"Switch to dark mode";
+    b.setAttribute("aria-pressed",dark?"true":"false");
+    b.setAttribute("aria-label",label);
+    b.title=label;
+  }
+  function syncMascot(){
+    var i=mascotIndex(), current=M[i], next=M[(i+1)%M.length], buttons=document.querySelectorAll("[data-mascot-toggle]");
+    e.setAttribute("data-mascot",current[0]);
+    for(var j=0;j<buttons.length;j++){
+      var label=current[1]+", the Cursor mascot. Click to meet "+next[1]+".";
+      buttons[j].setAttribute("aria-label",label);
+      buttons[j].title=label;
+    }
+  }
+  function withSettings(href){
+    try{
+      var url=new URL(href,location.href);
+      var internal=(url.protocol==="file:"&&location.protocol==="file:")||url.origin===location.origin;
+      if(!internal)return href;
+      url.searchParams.set("theme",resolvedTheme());
+      url.searchParams.set("mascot",M[mascotIndex()][0]);
+      return url.href;
+    }catch(_){return href;}
+  }
+  function writeSettings(){
+    var theme=resolvedTheme(), mascot=M[mascotIndex()][0];
+    try{localStorage.setItem("theme",theme);localStorage.setItem("cursor-mascot",mascot);}catch(_){}
+    try{history.replaceState(null,"",withSettings(location.href));}catch(_){}
+  }
+  function syncLinks(){
+    var links=document.querySelectorAll("a[href]");
+    for(var i=0;i<links.length;i++){
+      var href=links[i].getAttribute("href");
+      if(href&&href.charAt(0)!=="#")links[i].setAttribute("href",withSettings(href));
+    }
+  }
+
+  window.__carrySettings=withSettings;
+  window.__syncSettingsLinks=syncLinks;
+  window.__toggleTheme=function(){
+    e.setAttribute("data-theme",resolvedTheme()==="dark"?"light":"dark");
+    syncTheme();writeSettings();syncLinks();
+  };
+  window.__cycleMascot=function(button){
+    e.setAttribute("data-mascot",M[(mascotIndex()+1)%M.length][0]);
+    button.classList.remove("is-performing");void button.offsetWidth;
+    button.classList.add("is-performing");
+    window.setTimeout(function(){button.classList.remove("is-performing");},900);
+    syncMascot();writeSettings();syncLinks();
+  };
+
+  document.addEventListener("DOMContentLoaded",function(){
+    var themeButton=document.querySelector("[data-theme-toggle]");
+    if(themeButton)themeButton.addEventListener("click",window.__toggleTheme);
+    var mascotButtons=document.querySelectorAll("[data-mascot-toggle]");
+    for(var i=0;i<mascotButtons.length;i++)(function(button){
+      button.addEventListener("click",function(){window.__cycleMascot(button);});
+    })(mascotButtons[i]);
+    document.addEventListener("click",function(event){
+      var target=event.target&&event.target.closest?event.target.closest("a[href]"):null;
+      if(target)target.setAttribute("href",withSettings(target.getAttribute("href")));
+    },true);
+    syncTheme();syncMascot();writeSettings();syncLinks();
+  });
+})();
+</script>
+"""
 
 THEME_BTN = (
     '<button class="theme-toggle" data-theme-toggle type="button" aria-label="Toggle dark mode" title="Toggle dark mode">'
