@@ -4,10 +4,15 @@ A static, no-server browser for your local Cursor chats — grouped by project, 
 transcripts and a **rough visible-text cost equivalent**. Companion to the Claude Code session browser,
 same design language.
 
-The header has a three-character Cursor mascot family — Pointer, Caret, and Patch — with
-matched light/dark artwork. Click the character to cycle the family; the selection and
-theme preference are saved locally. The interface is monochrome, while transcript code
-uses the Claude reference terminal colors for semantic states.
+Every page header has a three-character Cursor mascot family — Pointer, Caret, and Patch —
+with matched light/dark artwork. Click the character to cycle the family; the selection
+and theme preference are saved locally. The interface is monochrome, while transcript
+code uses the Claude reference terminal colors for semantic states.
+
+Theme and mascot settings also travel with internal links, so they stay consistent when
+the site is opened directly with `file://` and local storage is scoped per file. The build
+also creates **`palette.html`**, an interactive reference for every light/dark UI, mascot,
+terminal, and diff token.
 
 ## Use it
 

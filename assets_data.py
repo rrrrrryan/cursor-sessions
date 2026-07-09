@@ -290,6 +290,8 @@ main{position:relative; z-index:1; min-height:60vh; padding-bottom:70px;}
 
 footer{position:relative; z-index:1; max-width:920px; margin:0 auto; padding:26px 22px 60px; font-size:12px; color:var(--faint);}
 footer code{font-family:var(--mono); color:var(--muted);}
+footer a{color:var(--muted); text-decoration:underline; text-underline-offset:2px;}
+footer a:hover{color:var(--accent-ink);}
 
 @media (max-width:620px){
   header.top{padding-top:34px; gap:14px;}
@@ -557,6 +559,148 @@ TXN_JS = r"""
   var ex=document.getElementById('expandAll'), co=document.getElementById('collapseAll');
   if(ex)ex.addEventListener('click',function(){document.querySelectorAll('details.tool,details.think').forEach(function(d){d.open=true;});});
   if(co)co.addEventListener('click',function(){document.querySelectorAll('details.tool,details.think').forEach(function(d){d.open=false;});});
+})();
+"""
+
+# ===========================================================================
+# PALETTE — Cursor design-token reference page
+# ===========================================================================
+PALETTE_CSS = r"""
+.palette-page{position:relative; z-index:1; max-width:1040px; margin:0 auto; padding:0 22px 76px;}
+.palette-top{padding:52px 0 12px; display:flex; gap:20px; align-items:center;}
+.palette-heading{min-width:0;}
+.palette-heading h1{margin:0; font-size:29px; font-weight:700; letter-spacing:-.025em; line-height:1.1;}
+.palette-heading h1 .dim{color:var(--faint); font-weight:600;}
+.palette-heading p{margin:8px 0 0; max-width:68ch; color:var(--muted); font-size:13.5px;}
+.palette-actions{margin-left:auto; display:flex; align-items:center; gap:9px; flex:none;}
+.palette-actions .theme-toggle{margin-left:0;}
+.palette-back{display:inline-flex; align-items:center; height:34px; padding:0 11px; border:1px solid var(--line2); border-radius:9px; background:var(--card); color:var(--muted); box-shadow:var(--shadow-sm); font-size:12.5px;}
+.palette-back:hover{color:var(--accent-ink); border-color:var(--accent); background:var(--card-h);}
+.palette-hint{margin:16px 0 0; padding:11px 13px; border:1px solid var(--line); border-radius:10px; background:var(--card2); color:var(--faint); font-size:12.5px;}
+.palette-hint b{color:var(--ink);}
+.palette-section{margin-top:38px;}
+.palette-section h2{margin:0; font-size:19px; font-weight:680; letter-spacing:-.015em;}
+.palette-section .sub{margin:4px 0 15px; max-width:74ch; color:var(--faint); font-size:13px;}
+.palette-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px;}
+.palette-token{overflow:hidden; display:flex; flex-direction:column; min-height:222px; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow);}
+.palette-swatch{height:78px; position:relative; cursor:pointer; border-bottom:1px solid var(--line); background-color:var(--card2); background-image:linear-gradient(45deg,var(--line) 25%,transparent 25%),linear-gradient(-45deg,var(--line) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,var(--line) 75%),linear-gradient(-45deg,transparent 75%,var(--line) 75%); background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0;}
+.palette-swatch::before{content:""; position:absolute; inset:0; background:var(--swatch);}
+.palette-swatch::after{content:"copy var"; position:absolute; right:9px; bottom:8px; padding:2px 6px; border-radius:5px; background:var(--card); color:var(--faint); font-size:9px; letter-spacing:.06em; text-transform:uppercase; opacity:0; transition:opacity .14s ease;}
+.palette-swatch:hover::after{opacity:1;}
+.palette-token-body{padding:12px 14px 14px; display:flex; flex:1; flex-direction:column;}
+.palette-var{font-family:var(--mono); font-size:13px; font-weight:700; color:var(--ink);}
+.palette-values{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 10px;}
+.palette-hex{display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border:1px solid var(--line); border-radius:7px; background:var(--card2); color:var(--muted); font-family:var(--mono); font-size:10.5px; cursor:pointer;}
+.palette-hex .mode{color:var(--faint); font-family:var(--font); font-size:9px; letter-spacing:.05em; text-transform:uppercase;}
+.palette-hex.active{border-color:var(--accent); color:var(--accent-ink); font-weight:700;}
+.palette-hex.done{border-color:var(--term-success); color:var(--term-success);}
+.palette-role{color:var(--muted); font-size:12.5px; line-height:1.48;}
+.palette-example{margin-top:auto; padding-top:11px; border-top:1px dashed var(--line); color:var(--muted); font-size:12px;}
+.palette-terminal{display:flex; gap:9px; flex-wrap:wrap; align-items:center; font-family:var(--mono);}
+.palette-terminal .accent{color:var(--term-accent);}.palette-terminal .success{color:var(--term-success);}.palette-terminal .danger{color:var(--term-danger);}.palette-terminal .warning{color:var(--term-warning);}.palette-terminal .pro{color:var(--term-pro);}
+.palette-ui-demo{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+.palette-ui-demo .button{padding:5px 10px; border-radius:7px; background:var(--accent); color:var(--bg); font-weight:650;}
+.palette-ui-demo .chip{padding:3px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink);}
+.palette-toast{position:fixed; z-index:80; left:50%; bottom:24px; transform:translate(-50%,140%); padding:9px 14px; border-radius:9px; background:var(--ink); color:var(--bg); box-shadow:0 12px 28px rgba(0,0,0,.28); font-family:var(--mono); font-size:12px; transition:transform .25s ease;}
+.palette-toast.show{transform:translate(-50%,0);}
+.palette-footer{margin-top:38px; padding-top:18px; border-top:1px solid var(--line); color:var(--faint); font-size:12.5px;}
+.palette-footer code{font-family:var(--mono); color:var(--muted);}
+@media (max-width:680px){.palette-top{align-items:flex-start; flex-wrap:wrap;}.palette-top>.cursor-mascot{width:82px;height:82px;}.palette-heading{flex:1;min-width:200px;}.palette-actions{width:100%;justify-content:flex-end;}.palette-grid{grid-template-columns:1fr;}}
+"""
+
+PALETTE_JS = r"""
+(function(){
+  var GROUPS=[
+    {name:"Canvas & atmosphere",sub:"Neutral page foundations and the barely-there monochrome glows behind them.",tokens:[
+      {v:"--bg",l:"#f7f7f5",d:"#0b0b0b",role:"Primary page canvas — soft near-white in light mode and an ink-black field in dark mode."},
+      {v:"--bg2",l:"#ededeb",d:"#060606",role:"Recessed wells behind terminal fields, code, and inset content."},
+      {v:"--glow1",l:"rgba(0,0,0,.035)",d:"rgba(255,255,255,.055)",role:"Top-left atmospheric glow; intentionally achromatic."},
+      {v:"--glow2",l:"rgba(255,255,255,.85)",d:"rgba(255,255,255,.025)",role:"Counter-glow that keeps both themes dimensional without adding hue."}
+    ]},
+    {name:"Surfaces",sub:"The grayscale planes that establish elevation and hover state.",tokens:[
+      {v:"--card",l:"#fff",d:"#151515",role:"Primary cards, panels, and controls."},
+      {v:"--card2",l:"#f2f2f0",d:"#1d1d1d",role:"Secondary surfaces, pills, and tool bodies."},
+      {v:"--card-h",l:"#eaeae8",d:"#252525",role:"Hover and lifted interaction surface."}
+    ]},
+    {name:"Ink & structure",sub:"Text hierarchy and the two border strengths used throughout the browser.",tokens:[
+      {v:"--ink",l:"#111",d:"#f5f5f3",role:"Primary text and the strongest monochrome mark."},
+      {v:"--muted",l:"#5f5f5c",d:"#b1b1ad",role:"Secondary copy, metadata, and supporting labels."},
+      {v:"--faint",l:"#92928e",d:"#72726e",role:"Tertiary labels, timestamps, and placeholders."},
+      {v:"--line",l:"#e1e1de",d:"#2b2b2a",role:"Quiet dividers and card borders."},
+      {v:"--line2",l:"#cacac6",d:"#41413f",role:"Stronger control and input borders."}
+    ]},
+    {name:"Monochrome interaction",sub:"Black-and-white identity tokens, plus the one yellow moment of delight.",tokens:[
+      {v:"--accent",l:"#151515",d:"#fff",role:"Primary action fill and focus identity.",ex:'<div class="palette-ui-demo"><span class="button">Action</span></div>'},
+      {v:"--accent-ink",l:"#111",d:"#fff",role:"High-emphasis labels and selected values."},
+      {v:"--accent-soft",l:"#e9e9e7",d:"rgba(255,255,255,.105)",role:"Selected pills and low-emphasis active fills.",ex:'<div class="palette-ui-demo"><span class="chip">Selected</span></div>'},
+      {v:"--theme-delight",l:"#f6c84a",d:"#f6c84a",role:"The moon/sun hover glow. Identical across themes so the icon swap never flickers in hue.",ex:'<span style="color:var(--theme-delight);font-size:20px">☀︎</span>'}
+    ]},
+    {name:"Mascot neutrals",sub:"The grayscale material ramp shared by Pointer, Caret, and Patch.",tokens:[
+      {v:"--m-body",l:"#2d2d2d",d:"#c9c9c6",role:"Primary character body."},
+      {v:"--m-hi",l:"#5e5e5c",d:"#f4f4f1",role:"Clay highlight and light-facing planes."},
+      {v:"--m-lo",l:"#0c0c0c",d:"#858582",role:"Grounding shadow and dimensional low tone."},
+      {v:"--m-eye",l:"#0d0d0d",d:"#171717",role:"Eyes and facial detail."},
+      {v:"--m-spark",l:"#fff",d:"#fff",role:"Pure-white cursor patches and spark details."},
+      {v:"--mascot-halo",l:"rgba(0,0,0,.055)",d:"rgba(255,255,255,.10)",role:"Soft field behind the active mascot."},
+      {v:"--mascot-ring",l:"rgba(0,0,0,.22)",d:"rgba(255,255,255,.28)",role:"Fine orbit ring around the mascot."}
+    ]},
+    {name:"Terminal semantics",sub:"Preserved exactly from the Claude terminal reference: restrained in light mode, neon in dark mode.",tokens:[
+      {v:"--term-accent",l:"#184f95",d:"#6da7ec",role:"Commands, tool names, filenames, and links.",ex:'<div class="palette-terminal"><span class="accent">python3</span></div>'},
+      {v:"--term-success",l:"#006300",d:"#0ca30c",role:"Paths, strings, successful output, and true values.",ex:'<div class="palette-terminal"><span class="success">serve.py</span></div>'},
+      {v:"--term-danger",l:"#8e2626",d:"#ec7e7e",role:"Errors and destructive terminal states.",ex:'<div class="palette-terminal"><span class="danger">error</span></div>'},
+      {v:"--term-warning",l:"#734500",d:"#db9300",role:"Warnings and cautionary system notes.",ex:'<div class="palette-terminal"><span class="warning">warning</span></div>'},
+      {v:"--term-pro",l:"#4a3aa7",d:"#a096eb",role:"Reasoning, premium, and secondary tool emphasis.",ex:'<div class="palette-terminal"><span class="pro">thinking</span></div>'}
+    ]},
+    {name:"Diff & version control",sub:"High-signal additions, removals, and modifications in both themes.",tokens:[
+      {v:"--git-added",l:"#1e9e3c",d:"#32d74b",role:"Added lines and positive diffs.",ex:'<div class="palette-terminal"><span style="color:var(--git-added)">+250</span></div>'},
+      {v:"--git-removed",l:"#cd2054",d:"#ff2c56",role:"Removed lines and negative diffs.",ex:'<div class="palette-terminal"><span style="color:var(--git-removed)">-12</span></div>'},
+      {v:"--git-modified",l:"#98801f",d:"#ffd014",role:"Modified files and changed states.",ex:'<div class="palette-terminal"><span style="color:var(--git-modified)">modified</span></div>'}
+    ]}
+  ];
+
+  function card(token){
+    return '<article class="palette-token">'+
+      '<div class="palette-swatch" style="--swatch:var('+token.v+')" data-copy="var('+token.v+')" title="Copy var('+token.v+')"></div>'+
+      '<div class="palette-token-body"><div class="palette-var">'+token.v+'</div>'+
+      '<div class="palette-values"><button class="palette-hex" data-theme-chip="light" data-copy="'+token.l+'"><span class="mode">light</span>'+token.l+'</button>'+
+      '<button class="palette-hex" data-theme-chip="dark" data-copy="'+token.d+'"><span class="mode">dark</span>'+token.d+'</button></div>'+
+      '<div class="palette-role">'+token.role+'</div>'+(token.ex?'<div class="palette-example">'+token.ex+'</div>':'')+'</div></article>';
+  }
+  var main=document.getElementById('palette-main'), html='';
+  GROUPS.forEach(function(group){
+    html+='<section class="palette-section"><h2>'+group.name+'</h2><p class="sub">'+group.sub+'</p><div class="palette-grid">'+group.tokens.map(card).join('')+'</div></section>';
+  });
+  main.innerHTML=html;
+
+  function currentDark(){
+    var theme=document.documentElement.getAttribute('data-theme');
+    return theme?theme==='dark':window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function markActive(){
+    var dark=currentDark();
+    document.querySelectorAll('[data-theme-chip]').forEach(function(chip){
+      chip.classList.toggle('active',chip.getAttribute('data-theme-chip')===(dark?'dark':'light'));
+    });
+  }
+  new MutationObserver(markActive).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  var media=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');
+  if(media&&media.addEventListener)media.addEventListener('change',markActive);
+  markActive();
+
+  var toast=document.getElementById('palette-toast'), toastTimer;
+  function legacyCopy(value){
+    var area=document.createElement('textarea');area.value=value;area.style.cssText='position:fixed;opacity:0';document.body.appendChild(area);area.select();
+    try{document.execCommand('copy');}catch(_){}document.body.removeChild(area);
+  }
+  function copied(value,element){
+    toast.textContent='Copied '+value;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){toast.classList.remove('show');},1500);
+    if(element&&element.classList.contains('palette-hex')){element.classList.add('done');setTimeout(function(){element.classList.remove('done');},900);}
+  }
+  main.addEventListener('click',function(event){
+    var element=event.target.closest('[data-copy]');if(!element)return;var value=element.getAttribute('data-copy');
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(value).then(function(){copied(value,element);},function(){legacyCopy(value);copied(value,element);});
+    else{legacyCopy(value);copied(value,element);}
+  });
 })();
 """
 
