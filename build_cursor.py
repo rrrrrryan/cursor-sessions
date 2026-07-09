@@ -18,7 +18,8 @@ import os, re, json, html, glob, shutil, sqlite3, tempfile, urllib.parse
 from collections import Counter
 from datetime import datetime
 
-from assets_data import BASE_CSS, INDEX_CSS, INDEX_JS, TXN_CSS, TXN_JS, THEME_HEAD, THEME_BTN  # shared design system
+from assets_data import (BASE_CSS, INDEX_CSS, INDEX_JS, PALETTE_CSS, PALETTE_JS,
+                         TXN_CSS, TXN_JS, THEME_HEAD, THEME_BTN)  # shared design system
 
 HOME = os.path.expanduser("~")
 SOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -328,24 +329,30 @@ MASCOT_ASSETS = (
     "patch-light.png", "patch-dark.png",
 )
 
-CURSOR_MASCOT = (
-    '<button class="cursor-mascot" data-mascot-toggle type="button" '
-    'aria-label="Pointer, the Cursor mascot. Click to meet Caret." '
-    'title="Pointer, the Cursor mascot. Click to meet Caret.">'
-    '<span class="mascot-set" data-mascot-name="pointer" aria-hidden="true">'
-    '<img class="mascot-light" src="assets/mascots/pointer-light.png" alt="" width="458" height="640">'
-    '<img class="mascot-dark" src="assets/mascots/pointer-dark.png" alt="" width="457" height="640">'
-    '</span>'
-    '<span class="mascot-set" data-mascot-name="caret" aria-hidden="true">'
-    '<img class="mascot-light" src="assets/mascots/caret-light.png" alt="" width="640" height="560">'
-    '<img class="mascot-dark" src="assets/mascots/caret-dark.png" alt="" width="640" height="542">'
-    '</span>'
-    '<span class="mascot-set" data-mascot-name="patch" aria-hidden="true">'
-    '<img class="mascot-light" src="assets/mascots/patch-light.png" alt="" width="581" height="640">'
-    '<img class="mascot-dark" src="assets/mascots/patch-dark.png" alt="" width="592" height="640">'
-    '</span>'
-    '</button>'
-)
+def cursor_mascot(asset_root, compact=False):
+    root = asset_root.rstrip("/")
+    cls = "cursor-mascot compact" if compact else "cursor-mascot"
+    return (
+        f'<button class="{cls}" data-mascot-toggle type="button" '
+        'aria-label="Pointer, the Cursor mascot. Click to meet Caret." '
+        'title="Pointer, the Cursor mascot. Click to meet Caret.">'
+        '<span class="mascot-set" data-mascot-name="pointer" aria-hidden="true">'
+        f'<img class="mascot-light" src="{root}/pointer-light.png" alt="" width="458" height="640">'
+        f'<img class="mascot-dark" src="{root}/pointer-dark.png" alt="" width="457" height="640">'
+        '</span>'
+        '<span class="mascot-set" data-mascot-name="caret" aria-hidden="true">'
+        f'<img class="mascot-light" src="{root}/caret-light.png" alt="" width="640" height="560">'
+        f'<img class="mascot-dark" src="{root}/caret-dark.png" alt="" width="640" height="542">'
+        '</span>'
+        '<span class="mascot-set" data-mascot-name="patch" aria-hidden="true">'
+        f'<img class="mascot-light" src="{root}/patch-light.png" alt="" width="581" height="640">'
+        f'<img class="mascot-dark" src="{root}/patch-dark.png" alt="" width="592" height="640">'
+        '</span>'
+        '</button>'
+    )
+
+CURSOR_MASCOT = cursor_mascot("assets/mascots")
+TXN_MASCOT = cursor_mascot("../assets/mascots", compact=True)
 
 def build_txn(s):
     cid = s["id"]
@@ -404,7 +411,7 @@ def build_txn(s):
         "</head><body>\n<div class=\"page\">\n"
         "  <div class=\"topbar\">\n"
         "    <a class=\"back\" href=\"../index.html\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg> All conversations</a>\n"
-        f"    <div class=\"crumb\">{crumb}</div>\n    {THEME_BTN}\n  </div>\n"
+        f"    <div class=\"crumb\">{crumb}</div>\n    {TXN_MASCOT}\n    {THEME_BTN}\n  </div>\n"
         f"  <div class=\"head\"><h1>{title}</h1><div class=\"sub\">{''.join(subs)}</div></div>\n"
         "  <div class=\"meta\">\n"
         "    <div class=\"resume\">\n"
@@ -444,8 +451,30 @@ def build_index(sessions_json, repos_json, n, n_repos, span, grand_total):
         "      <button class=\"txtbtn\" id=\"collapse\">Collapse all</button>\n    </div>\n  </div>\n"
         "  <main>\n    <p class=\"count\" id=\"count\"></p>\n    <div id=\"list\"></div>\n"
         "    <div class=\"empty\" id=\"empty\" hidden><p>No conversations match your search.</p></div>\n  </main>\n</div>\n"
-        f"<footer>Generated {fmt_dt(int(NOW.timestamp()*1000))} from Cursor's local storage. Re-run <code>python3 build_cursor.py</code> to refresh. Cost is an estimate, not a bill.</footer>\n"
+        f"<footer>Generated {fmt_dt(int(NOW.timestamp()*1000))} from Cursor's local storage. Re-run <code>python3 build_cursor.py</code> to refresh. Cost is an estimate, not a bill. · <a href=\"palette.html\">Cursor palette</a></footer>\n"
         f"<script>window.SESSIONS={sessions_json};window.REPOS={repos_json};</script>\n<script src=\"assets/index.js\"></script>\n</body></html>\n"
+    )
+
+def build_palette():
+    return (
+        "<!doctype html><html lang=\"en\"><head>\n<meta charset=\"UTF-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        f"<meta name=\"color-scheme\" content=\"light dark\">\n{THEME_HEAD}"
+        "<title>The Cursor Conversations Palette</title>\n"
+        "<link rel=\"stylesheet\" href=\"assets/base.css\">\n"
+        "<link rel=\"stylesheet\" href=\"assets/palette.css\">\n"
+        "</head><body>\n<div class=\"palette-page\">\n"
+        "  <header class=\"palette-top\">\n"
+        f"    {CURSOR_MASCOT}\n"
+        "    <div class=\"palette-heading\"><h1>Cursor Conversations <span class=\"dim\">palette</span></h1>"
+        "<p>The complete token system behind this viewer: black-and-white surfaces and typography, grayscale mascot materials, and the preserved light/neon terminal semantics.</p></div>\n"
+        "    <div class=\"palette-actions\"><a class=\"palette-back\" href=\"index.html\">← Conversations</a>"
+        f"{THEME_BTN}</div>\n  </header>\n"
+        "  <div class=\"palette-hint\">Click a <b>swatch</b> to copy its CSS variable or a <b>light/dark value</b> to copy the exact color. Toggle the theme to watch every live swatch update.</div>\n"
+        "  <main id=\"palette-main\"></main>\n"
+        "  <div class=\"palette-footer\">Palette source of truth: <code>assets_data.py</code>. Terminal colors intentionally match the Claude Sessions reference in both themes.</div>\n"
+        "</div>\n<div class=\"palette-toast\" id=\"palette-toast\" role=\"status\" aria-live=\"polite\"></div>\n"
+        "<script src=\"assets/palette.js\"></script>\n</body></html>\n"
     )
 
 # ---------------------------------------------------------------------------
@@ -521,9 +550,12 @@ def main():
     rj = json.dumps(repos, separators=(",", ":"), ensure_ascii=False)
     with open(os.path.join(OUT, "index.html"), "w") as fh:
         fh.write(build_index(sj, rj, kept, len(repos), span, grand_total))
+    with open(os.path.join(OUT, "palette.html"), "w") as fh:
+        fh.write(build_palette())
 
     for name, data in [("base.css", BASE_CSS), ("index.css", INDEX_CSS), ("index.js", INDEX_JS),
-                       ("transcript.css", TXN_CSS), ("transcript.js", TXN_JS)]:
+                       ("transcript.css", TXN_CSS), ("transcript.js", TXN_JS),
+                       ("palette.css", PALETTE_CSS), ("palette.js", PALETTE_JS)]:
         with open(os.path.join(OUT, "assets", name), "w") as fh:
             fh.write(data)
 

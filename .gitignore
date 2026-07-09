@@ -2,6 +2,7 @@
 #   python3 build_cursor.py
 # These contain your personal chat transcripts and are intentionally NOT tracked.
 /index.html
+/palette.html
 /s/
 /assets/
 /graphify-out/

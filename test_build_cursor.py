@@ -8,16 +8,56 @@ import build_cursor
 class CostAccountingTests(unittest.TestCase):
     def test_theme_aware_mascot_sources(self):
         self.assertIn('data-mascot-toggle', build_cursor.CURSOR_MASCOT)
+        self.assertIn('class="cursor-mascot compact"', build_cursor.TXN_MASCOT)
         for name in ("pointer", "caret", "patch"):
             self.assertIn(f'data-mascot-name="{name}"', build_cursor.CURSOR_MASCOT)
             for theme in ("light", "dark"):
                 asset = f"{name}-{theme}.png"
                 self.assertIn(f'src="assets/mascots/{asset}"', build_cursor.CURSOR_MASCOT)
+                self.assertIn(f'src="../assets/mascots/{asset}"', build_cursor.TXN_MASCOT)
                 self.assertTrue((Path(__file__).parent / "source_assets" / "mascots" / asset).is_file())
-        self.assertIn("localStorage.getItem('cursor-mascot')", assets_data.THEME_HEAD)
+        self.assertIn('localStorage.getItem("cursor-mascot")', assets_data.THEME_HEAD)
+        self.assertIn("window.__cycleMascot", assets_data.THEME_HEAD)
         self.assertIn("m-pointer-play", assets_data.BASE_CSS)
         self.assertIn("m-caret-play", assets_data.BASE_CSS)
         self.assertIn("m-patch-play", assets_data.BASE_CSS)
+
+    def test_transcript_topbar_always_has_compact_mascot(self):
+        session = {
+            "id": "cid", "title": "Mascot test", "created": 1, "updated": 1,
+            "n_user": 1, "n_asst": 1, "n_tool": 0, "mode": "agent", "model": "Auto",
+            "cost": 0, "repo_name": "project", "folder": "/tmp/project", "files_changed": 0,
+            "tok_out": 1, "tok_in": 1, "rate_label": "test rate", "transcript": "<p>hello</p>",
+        }
+        html = build_cursor.build_txn(session)
+        self.assertIn('class="cursor-mascot compact"', html)
+        self.assertIn('src="../assets/mascots/pointer-light.png"', html)
+        topbar = html.index('<div class="topbar">')
+        self.assertLess(html.index('data-mascot-toggle', topbar), html.index('data-theme-toggle', topbar))
+
+    def test_theme_hover_delight_survives_icon_swap(self):
+        self.assertEqual(assets_data.BASE_CSS.count("--theme-delight:#f6c84a"), 3)
+        self.assertIn("color:var(--theme-delight)", assets_data.BASE_CSS)
+        self.assertIn(".theme-toggle:hover .ic-moon", assets_data.BASE_CSS)
+        self.assertIn(".theme-toggle:hover .ic-sun", assets_data.BASE_CSS)
+
+    def test_navigation_carries_theme_and_mascot_settings(self):
+        self.assertIn('params.get("theme")', assets_data.THEME_HEAD)
+        self.assertIn('params.get("mascot")', assets_data.THEME_HEAD)
+        self.assertIn('url.searchParams.set("theme",resolvedTheme())', assets_data.THEME_HEAD)
+        self.assertIn('url.searchParams.set("mascot",M[mascotIndex()][0])', assets_data.THEME_HEAD)
+        self.assertIn('window.__carrySettings=withSettings', assets_data.THEME_HEAD)
+        self.assertIn('event.target.closest("a[href]")', assets_data.THEME_HEAD)
+
+    def test_palette_documents_monochrome_and_terminal_tokens(self):
+        html = build_cursor.build_palette()
+        self.assertIn('<main id="palette-main"></main>', html)
+        self.assertIn('assets/palette.css', html)
+        self.assertIn('assets/palette.js', html)
+        self.assertIn('data-mascot-toggle', html)
+        self.assertIn('href="index.html"', html)
+        for value in ("#f7f7f5", "#0b0b0b", "#184f95", "#6da7ec", "#006300", "#0ca30c", "#8e2626", "#ec7e7e"):
+            self.assertIn(value, assets_data.PALETTE_JS)
 
     def test_monochrome_ui_uses_claude_terminal_semantics(self):
         self.assertIn("--accent:#151515", assets_data.BASE_CSS)
