@@ -9,7 +9,8 @@
 __pycache__/
 *.py[cod]
 
-# Local env / secrets / OS cruft
+# Local tooling / env / secrets / OS cruft
+.claude/
 .env
 .env.*
 *.vscdb

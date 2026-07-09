@@ -4,6 +4,24 @@
 # ===========================================================================
 # BASE_CSS — palette, reset, shared primitives, the animated mascot
 # ===========================================================================
+
+# Dark palette — single source of truth. Injected (via .replace, below) into BOTH
+# an explicit [data-theme="dark"] rule (set by the toggle) and the OS
+# prefers-color-scheme query, so a manual override and the system default share
+# one definition and can never drift apart.
+_DARK_VARS = """
+    --bg:#1e1c19; --bg2:#171512;
+    --glow1:rgba(207,125,97,.14); --glow2:rgba(150,110,70,.12);
+    --card:#282520; --card2:#2f2b25; --card-h:#332e27;
+    --ink:#ece6db; --muted:#a89d8d; --faint:#746b5d;
+    --line:#38332c; --line2:#4a443b;
+    --accent:#e0906f; --accent-ink:#eaa385; --accent-soft:rgba(224,144,111,.15);
+    --good:#7fae7c; --warn:#d0a05f;
+    --m-body:#cf7d61; --m-hi:#e2a487; --m-lo:#a85940; --m-eye:#1b1310; --m-spark:#fff6ec;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 30px -14px rgba(0,0,0,.6);
+    --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  """
+
 BASE_CSS = r"""
 :root{
   --font: ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -23,19 +41,11 @@ BASE_CSS = r"""
   --shadow-sm:0 1px 2px rgba(60,44,30,.06);
   --radius:16px; --radius-sm:10px;
 }
+/* Dark mode applies via an explicit toggle override first, then the OS default
+   (which a user who forced light mode opts out of). Values come from _DARK_VARS. */
+:root[data-theme="dark"]{__DARK_VARS__}
 @media (prefers-color-scheme: dark){
-  :root{
-    --bg:#1e1c19; --bg2:#171512;
-    --glow1:rgba(207,125,97,.14); --glow2:rgba(150,110,70,.12);
-    --card:#282520; --card2:#2f2b25; --card-h:#332e27;
-    --ink:#ece6db; --muted:#a89d8d; --faint:#746b5d;
-    --line:#38332c; --line2:#4a443b;
-    --accent:#e0906f; --accent-ink:#eaa385; --accent-soft:rgba(224,144,111,.15);
-    --good:#7fae7c; --warn:#d0a05f;
-    --m-body:#cf7d61; --m-hi:#e2a487; --m-lo:#a85940; --m-eye:#1b1310; --m-spark:#fff6ec;
-    --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 30px -14px rgba(0,0,0,.6);
-    --shadow-sm:0 1px 2px rgba(0,0,0,.3);
-  }
+  :root:not([data-theme="light"]){__DARK_VARS__}
 }
 
 *{box-sizing:border-box;}
@@ -101,7 +111,30 @@ code.ic{font-family:var(--mono); font-size:.88em; background:var(--card2); borde
   .m-bob,.m-eye,.m-spark,.m-leg-0,.m-leg-1{animation:none !important;}
   *{transition:none !important;}
 }
+
+/* ---- theme toggle (index header + transcript topbar) --------------------- */
+.theme-toggle{
+  flex:none; margin-left:auto; width:34px; height:34px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--line2); border-radius:9px; background:var(--card);
+  color:var(--muted); cursor:pointer; box-shadow:var(--shadow-sm);
+  transition:color .15s ease, border-color .15s ease, background .15s ease;
+}
+.theme-toggle:hover{color:var(--accent-ink); border-color:var(--accent); background:var(--card-h);}
+.theme-toggle:active{transform:translateY(1px);}
+.theme-toggle svg{width:17px; height:17px; display:block;}
+/* Light mode shows the moon (→ go dark); dark mode shows the sun (→ go light). */
+.theme-toggle .ic-sun{display:none;}
+:root[data-theme="dark"] .theme-toggle .ic-sun{display:block;}
+:root[data-theme="dark"] .theme-toggle .ic-moon{display:none;}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .theme-toggle .ic-sun{display:block;}
+  :root:not([data-theme="light"]) .theme-toggle .ic-moon{display:none;}
+}
 """
+
+# Fold the dark palette into both the toggle-override rule and the OS-default query.
+BASE_CSS = BASE_CSS.replace("__DARK_VARS__", _DARK_VARS)
 
 # ===========================================================================
 # INDEX_CSS — grouped-by-repo index layout
@@ -443,3 +476,30 @@ TXN_JS = r"""
   if(co)co.addEventListener('click',function(){document.querySelectorAll('details.tool,details.think').forEach(function(d){d.open=false;});});
 })();
 """
+
+# ===========================================================================
+# THEME — inline <head> snippet + toggle button, inlined into every page by both
+# build scripts. The snippet applies any saved choice before first paint (no
+# flash of the wrong theme), then wires the button on DOMContentLoaded. State:
+# no attribute = follow the OS; data-theme="dark"/"light" = explicit override.
+# ===========================================================================
+THEME_HEAD = (
+    "<script>(function(){var e=document.documentElement;"
+    "try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')e.setAttribute('data-theme',t);}catch(_){}"
+    "function r(){return e.getAttribute('data-theme')||((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');}"
+    "function s(){var b=document.querySelector('[data-theme-toggle]');if(!b)return;var d=r()==='dark';"
+    "b.setAttribute('aria-pressed',d?'true':'false');var l=d?'Switch to light mode':'Switch to dark mode';"
+    "b.setAttribute('aria-label',l);b.title=l;}"
+    "window.__toggleTheme=function(){var n=r()==='dark'?'light':'dark';e.setAttribute('data-theme',n);"
+    "try{localStorage.setItem('theme',n);}catch(_){}s();};"
+    "document.addEventListener('DOMContentLoaded',function(){var b=document.querySelector('[data-theme-toggle]');"
+    "if(b)b.addEventListener('click',window.__toggleTheme);s();});})();</script>\n"
+)
+
+THEME_BTN = (
+    '<button class="theme-toggle" data-theme-toggle type="button" aria-label="Toggle dark mode" title="Toggle dark mode">'
+    '<svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+    '<svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>'
+    '</button>'
+)
+

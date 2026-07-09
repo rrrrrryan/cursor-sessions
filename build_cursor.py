@@ -18,7 +18,7 @@ import os, re, json, html, glob, sqlite3, tempfile, urllib.parse
 from collections import Counter
 from datetime import datetime
 
-from assets_data import BASE_CSS, INDEX_CSS, INDEX_JS, TXN_CSS, TXN_JS  # shared design system
+from assets_data import BASE_CSS, INDEX_CSS, INDEX_JS, TXN_CSS, TXN_JS, THEME_HEAD, THEME_BTN  # shared design system
 
 HOME = os.path.expanduser("~")
 CUR  = os.path.join(HOME, "Library", "Application Support", "Cursor", "User")
@@ -308,14 +308,14 @@ def build_txn(s):
     return (
         "<!doctype html><html lang=\"en\"><head>\n<meta charset=\"UTF-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-        "<meta name=\"color-scheme\" content=\"light dark\">\n"
+        f"<meta name=\"color-scheme\" content=\"light dark\">\n{THEME_HEAD}"
         f"<title>{title} — Cursor conversation</title>\n"
         "<link rel=\"stylesheet\" href=\"../assets/base.css\">\n"
         "<link rel=\"stylesheet\" href=\"../assets/transcript.css\">\n"
         "</head><body>\n<div class=\"page\">\n"
         "  <div class=\"topbar\">\n"
         "    <a class=\"back\" href=\"../index.html\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg> All conversations</a>\n"
-        f"    <div class=\"crumb\">{crumb}</div>\n  </div>\n"
+        f"    <div class=\"crumb\">{crumb}</div>\n    {THEME_BTN}\n  </div>\n"
         f"  <div class=\"head\"><h1>{title}</h1><div class=\"sub\">{''.join(subs)}</div></div>\n"
         "  <div class=\"meta\">\n"
         "    <div class=\"resume\">\n"
@@ -333,7 +333,7 @@ def build_index(sessions_json, repos_json, n, n_repos, span, grand_total):
     return (
         "<!doctype html><html lang=\"en\"><head>\n<meta charset=\"UTF-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-        "<meta name=\"color-scheme\" content=\"light dark\">\n<title>Cursor Conversations</title>\n"
+        f"<meta name=\"color-scheme\" content=\"light dark\">\n{THEME_HEAD}<title>Cursor Conversations</title>\n"
         "<link rel=\"stylesheet\" href=\"assets/base.css\">\n<link rel=\"stylesheet\" href=\"assets/index.css\">\n"
         "</head><body>\n<div class=\"page\">\n  <header class=\"top\">\n"
         f"    {CURSOR_GLYPH}\n    <div class=\"hgroup\">\n"
@@ -341,7 +341,7 @@ def build_index(sessions_json, repos_json, n, n_repos, span, grand_total):
         f"      <p class=\"lede\">Every Cursor chat on this Mac — <b>{n}</b> conversations across <b>{n_repos}</b> projects, {span}. "
         f"Grouped by project. <b>Cost is a rough estimate</b> (~{esc(fmt_cost(grand_total))} of visible-text usage at {esc(RATE_LABEL)}) — "
         "Cursor doesn't log real usage locally, so it undercounts hidden context. A ballpark, not a bill.</p>\n"
-        "    </div>\n  </header>\n"
+        f"    </div>\n    {THEME_BTN}\n  </header>\n"
         "  <div class=\"toolbar\">\n    <div class=\"row\">\n"
         "      <div class=\"search\"><span class=\"si\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M21 21l-4.3-4.3\"/></svg></span>\n"
         "        <input id=\"q\" type=\"text\" placeholder=\"Search titles, prompts, projects, IDs…\" autocomplete=\"off\" spellcheck=\"false\">\n"
