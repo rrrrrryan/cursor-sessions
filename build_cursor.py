@@ -6,35 +6,84 @@ Reads Cursor's local SQLite (no network): global chat store + per-workspace fold
 mapping, renders one transcript page per conversation, and emits a searchable index
 in the same design language as the Claude Code session browser.
 
-IMPORTANT — cost is a ROUGH ESTIMATE, not a bill. Cursor does not store token usage
-locally (every bubble's tokenCount is 0), so cost here is estimated by tokenizing the
-*visible* transcript text (~chars/4) and pricing it at the rate below. It EXCLUDES the
-hidden file/codebase context Cursor sends to the model, so real usage is higher — treat
-it as a floor/ballpark for your own reference, never as a client invoice.
+IMPORTANT — cost is a ROUGH VISIBLE-TEXT EQUIVALENT, not a bill. Cursor's local
+bubble token counters are currently zero, so this tokenizes the unique text rendered
+in the transcript (~chars/4) and applies a model rate when one can be detected. It
+cannot reconstruct replayed/cached conversation context, cache writes, hidden
+file/codebase context, plan credits, or Cursor's final billed usage.
 
 Rebuild any time:  python3 build_cursor.py
 """
-import os, re, json, html, glob, sqlite3, tempfile, urllib.parse
+import os, re, json, html, glob, shutil, sqlite3, tempfile, urllib.parse
 from collections import Counter
 from datetime import datetime
 
 from assets_data import BASE_CSS, INDEX_CSS, INDEX_JS, TXN_CSS, TXN_JS, THEME_HEAD, THEME_BTN  # shared design system
 
 HOME = os.path.expanduser("~")
+SOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
 CUR  = os.path.join(HOME, "Library", "Application Support", "Cursor", "User")
 GLOBAL_DB = os.path.join(CUR, "globalStorage", "state.vscdb")
 WS_DIR    = os.path.join(CUR, "workspaceStorage")
 OUT  = os.path.join(HOME, "code", "cursor-sessions")
 
-# ---- rough cost model — EDIT to match the model you actually run in Cursor ----
-PRICE_IN, PRICE_OUT = 3.0, 15.0            # USD per 1M tokens
-RATE_LABEL = "Sonnet-class ($3 in / $15 out per 1M)"
+# ---- visible-text cost profiles, USD per 1M tokens -----------------------
+# Cursor's local model ids are not a billing ledger. These profiles only improve
+# the relative ranking over pricing every conversation as Sonnet. Unknown ids use
+# the explicit fallback below; update these values when provider prices change.
+FALLBACK_PRICE_IN, FALLBACK_PRICE_OUT = 3.0, 15.0
+FALLBACK_RATE_LABEL = "fallback Sonnet-class ($3 in / $15 out per 1M)"
 
 NOW = datetime.now()
 MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
 
-def esc(s):        return html.escape(s if isinstance(s, str) else str(s))
-def est_tokens(s): return (len(s) + 3) // 4 if s else 0
+def esc(s): return html.escape(s if isinstance(s, str) else str(s))
+
+def est_tokens_from_chars(n):
+    return (max(0, n) + 3) // 4
+
+def estimate_text(value):
+    """Stable text form for rough token estimation of tool payloads."""
+    if value in (None, ""):
+        return ""
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    return str(value)
+
+def model_display_name(model_id):
+    mid = (model_id or "").lower()
+    if mid in ("", "default", "auto"):
+        return "Auto"
+    if "composer-1.5" in mid:
+        return "Composer 1.5"
+    if "composer-2.5" in mid:
+        return "Composer 2.5"
+    if "fable-5" in mid:
+        return "Claude Fable 5"
+    m = re.search(r"(?:claude[-_])?(\d+)[.-](\d+)[-_]opus|opus[-_](\d+)[.-](\d+)", mid)
+    if m:
+        major, minor = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        return f"Claude Opus {major}.{minor}"
+    m = re.search(r"(?:claude[-_])?(\d+)[.-](\d+)[-_]sonnet|sonnet[-_](\d+)[.-](\d+)", mid)
+    if m:
+        major, minor = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        return f"Claude Sonnet {major}.{minor}"
+    return model_id.replace("-", " ").strip().title() if model_id else "Auto"
+
+def rate_for_model(model_id):
+    """Return (input, output, label) for model-equivalent visible text."""
+    mid = (model_id or "").lower()
+    if mid in ("", "default", "auto"):
+        return 1.25, 6.0, "Auto ($1.25 in / $6 out per 1M)"
+    if "composer-1.5" in mid:
+        return 3.5, 17.5, "Composer 1.5 list rate ($3.50 in / $17.50 out per 1M)"
+    if "fable-5" in mid:
+        return 10.0, 50.0, "Claude Fable 5 ($10 in / $50 out per 1M)"
+    if "opus" in mid and re.search(r"4[._-](?:5|6|7|8)", mid):
+        return 5.0, 25.0, "Claude Opus 4.x ($5 in / $25 out per 1M)"
+    if "sonnet" in mid and re.search(r"4[._-](?:5|6)", mid):
+        return 3.0, 15.0, "Claude Sonnet 4.x ($3 in / $15 out per 1M)"
+    return FALLBACK_PRICE_IN, FALLBACK_PRICE_OUT, FALLBACK_RATE_LABEL
 
 def fmt_dt(ms):
     if not ms: return ""
@@ -190,6 +239,7 @@ def parse_composer(cid, comp, folder, get_bubble):
     n_user = n_asst = n_tool = 0
     in_chars = out_chars = 0
     first_prompt = ""
+    detected_models = Counter()
 
     def flush():
         nonlocal n_asst
@@ -213,10 +263,13 @@ def parse_composer(cid, comp, folder, get_bubble):
             turns.append(f'<div class="turn user"><div class="who">You</div>'
                          f'<div class="bubble">{md(txt)}</div></div>')
         else:                    # assistant bubble = one block
+            model_info = b.get("modelInfo")
+            if isinstance(model_info, dict) and model_info.get("modelName"):
+                detected_models[model_info["modelName"]] += 1
             txt = (b.get("text") or "").strip()
             if txt:
                 out_chars += len(txt); pending.append(f'<div class="bubble">{md(txt)}</div>')
-            th = extract_thinking(b.get("allThinkingBlocks")).strip()
+            th = extract_thinking(b.get("allThinkingBlocks") or b.get("thinking")).strip()
             if th:
                 out_chars += len(th)
                 pending.append('<details class="think"><summary>Thought for a moment</summary>'
@@ -225,22 +278,29 @@ def parse_composer(cid, comp, folder, get_bubble):
             if isinstance(tf, dict):
                 n_tool += 1
                 pending.append(render_tool(tf))
-                out_chars += len(str(tf.get("rawArgs") or tf.get("params") or ""))
-                in_chars  += len(str(tf.get("result") or ""))
+                out_chars += len(estimate_text(tf.get("rawArgs") or tf.get("params")))
+                in_chars  += len(estimate_text(tf.get("result")))
             for cb in (b.get("codeBlocks") or []):
                 if not isinstance(cb, dict):
                     continue
                 code = cb.get("content") or cb.get("code") or cb.get("text") or ""
                 if code:
-                    out_chars += len(code)
+                    # Some Cursor versions also include the same code in bubble text.
+                    # Render the structured block, but do not count duplicated text twice.
+                    if code not in txt:
+                        out_chars += len(code)
                     lang = cb.get("languageId") or cb.get("language") or ""
                     lbl = f'<span class="lang">{esc(lang)}</span>' if lang else ""
                     pending.append(f'<div class="bubble"><pre>{lbl}<code>{esc(code[:8000])}</code></pre></div>')
     flush()
 
-    tok_in, tok_out = est_tokens(" " * in_chars), est_tokens(" " * out_chars)  # chars→tokens
-    tok_in, tok_out = (in_chars + 3)//4, (out_chars + 3)//4
-    cost = (tok_in * PRICE_IN + tok_out * PRICE_OUT) / 1_000_000.0
+    model_config = comp.get("modelConfig")
+    configured_model = model_config.get("modelName") if isinstance(model_config, dict) else None
+    model_id = detected_models.most_common(1)[0][0] if detected_models else (configured_model or "default")
+    price_in, price_out, rate_label = rate_for_model(model_id)
+    tok_in = est_tokens_from_chars(in_chars)
+    tok_out = est_tokens_from_chars(out_chars)
+    cost = (tok_in * price_in + tok_out * price_out) / 1_000_000.0
 
     return {
         "id": cid, "title": name, "folder": folder,
@@ -249,6 +309,8 @@ def parse_composer(cid, comp, folder, get_bubble):
         "files_changed": files_changed,
         "n_user": n_user, "n_asst": n_asst, "n_tool": n_tool,
         "tok_in": tok_in, "tok_out": tok_out, "cost": cost,
+        "model_id": model_id, "model": model_display_name(model_id),
+        "rate_label": rate_label,
         "first_prompt": first_prompt,
         "transcript": "\n".join(turns),
     }
@@ -260,9 +322,30 @@ def pill(t, cls="", title=""):
     tt = f' title="{esc(title)}"' if title else ""
     return f'<span class="pill {cls}"{tt}>{t}</span>'
 
-CURSOR_GLYPH = ('<svg width="40" height="46" viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" '
-                'style="filter:drop-shadow(0 6px 10px rgba(120,60,30,.18))">'
-                '<path d="M6 4 L6 38 L15 30 L21 43 L27 40 L21 28 L33 27 Z" fill="var(--accent)" stroke="var(--accent-ink)" stroke-width="2" stroke-linejoin="round"/></svg>')
+MASCOT_ASSETS = (
+    "pointer-light.png", "pointer-dark.png",
+    "caret-light.png", "caret-dark.png",
+    "patch-light.png", "patch-dark.png",
+)
+
+CURSOR_MASCOT = (
+    '<button class="cursor-mascot" data-mascot-toggle type="button" '
+    'aria-label="Pointer, the Cursor mascot. Click to meet Caret." '
+    'title="Pointer, the Cursor mascot. Click to meet Caret.">'
+    '<span class="mascot-set" data-mascot-name="pointer" aria-hidden="true">'
+    '<img class="mascot-light" src="assets/mascots/pointer-light.png" alt="" width="458" height="640">'
+    '<img class="mascot-dark" src="assets/mascots/pointer-dark.png" alt="" width="457" height="640">'
+    '</span>'
+    '<span class="mascot-set" data-mascot-name="caret" aria-hidden="true">'
+    '<img class="mascot-light" src="assets/mascots/caret-light.png" alt="" width="640" height="560">'
+    '<img class="mascot-dark" src="assets/mascots/caret-dark.png" alt="" width="640" height="542">'
+    '</span>'
+    '<span class="mascot-set" data-mascot-name="patch" aria-hidden="true">'
+    '<img class="mascot-light" src="assets/mascots/patch-light.png" alt="" width="581" height="640">'
+    '<img class="mascot-dark" src="assets/mascots/patch-dark.png" alt="" width="592" height="640">'
+    '</span>'
+    '</button>'
+)
 
 def build_txn(s):
     cid = s["id"]
@@ -274,8 +357,11 @@ def build_txn(s):
         subs.append(pill(f'{s["n_tool"]} tool calls'))
     if s["mode"]:
         subs.append(pill(esc(s["mode"]), "accent"))
+    if s["model"]:
+        subs.append(pill(esc(s["model"])))
     if s["cost"] > 0:
-        subs.append(pill("≈ " + esc(fmt_cost(s["cost"])), "cost", title="rough estimate — not a bill"))
+        subs.append(pill("≈ " + esc(fmt_cost(s["cost"])), "cost",
+                         title="visible-text model-rate equivalent — not a bill"))
 
     kv = []
     def add(k, v, mono=False):
@@ -284,6 +370,7 @@ def build_txn(s):
     add("Project", esc(s["repo_name"]))
     add("Folder", esc(s["folder"]) if s["folder"] else "(not tied to a workspace)", mono=True)
     add("Mode", esc(s["mode"]))
+    add("Model", esc(s["model"]))
     add("Created", esc(fmt_dt_time(s["created"])))
     add("Last active", esc(fmt_dt_time(s["updated"])))
     add("Messages", f'{s["n_user"]} from you · {s["n_asst"]} from Cursor')
@@ -295,12 +382,14 @@ def build_txn(s):
     if s["cost"] > 0:
         kv.append('<div><div class="k">Est. cost</div>'
                   f'<div class="v"><span class="costv">{esc(fmt_cost(s["cost"]))}</span>'
-                  '<div class="costbd">rough — visible text only</div></div></div>')
+                  '<div class="costbd">visible-text equivalent — not billed spend</div></div></div>')
+    add("Pricing profile", esc(s["rate_label"]))
 
     disclaimer = ('<div class="linkrow"><div class="sys-note" style="width:100%">'
-                  f'Cost &amp; tokens are a rough estimate: Cursor doesn\'t store usage locally, so this counts only '
-                  f'<b>visible transcript text</b> (~chars÷4) at {esc(RATE_LABEL)} and <b>excludes the hidden file/codebase '
-                  f'context Cursor sends</b> — real usage is higher. A ballpark, not a bill.</div></div>')
+                  f'Cost &amp; tokens are a <b>visible-text model-rate equivalent</b>: unique rendered text (~chars÷4) at '
+                  f'{esc(s["rate_label"])}. Cursor billing also depends on replayed/cached context, cache writes and reads, '
+                  f'hidden file/codebase context, the actual model used, and plan credits, so the real charge may be higher '
+                  f'or lower. Use Cursor\'s usage dashboard as the billing source of truth.</div></div>')
 
     crumb = f'<b>{esc(s["repo_name"])}</b>' + (f' · {esc(fmt_dt(s["updated"]))}' if s["updated"] else "")
     transcript = s["transcript"] or '<p style="color:var(--faint)">No renderable messages in this conversation.</p>'
@@ -336,11 +425,11 @@ def build_index(sessions_json, repos_json, n, n_repos, span, grand_total):
         f"<meta name=\"color-scheme\" content=\"light dark\">\n{THEME_HEAD}<title>Cursor Conversations</title>\n"
         "<link rel=\"stylesheet\" href=\"assets/base.css\">\n<link rel=\"stylesheet\" href=\"assets/index.css\">\n"
         "</head><body>\n<div class=\"page\">\n  <header class=\"top\">\n"
-        f"    {CURSOR_GLYPH}\n    <div class=\"hgroup\">\n"
+        f"    {CURSOR_MASCOT}\n    <div class=\"hgroup\">\n"
         "      <h1>Cursor <span class=\"dim\">conversations</span></h1>\n"
         f"      <p class=\"lede\">Every Cursor chat on this Mac — <b>{n}</b> conversations across <b>{n_repos}</b> projects, {span}. "
-        f"Grouped by project. <b>Cost is a rough estimate</b> (~{esc(fmt_cost(grand_total))} of visible-text usage at {esc(RATE_LABEL)}) — "
-        "Cursor doesn't log real usage locally, so it undercounts hidden context. A ballpark, not a bill.</p>\n"
+        f"Grouped by project. <b>Cost is a rough visible-text equivalent</b> (~{esc(fmt_cost(grand_total))}, using detected "
+        "model profiles where available) — not billed spend. Cursor's usage dashboard is the source of truth.</p>\n"
         f"    </div>\n    {THEME_BTN}\n  </header>\n"
         "  <div class=\"toolbar\">\n    <div class=\"row\">\n"
         "      <div class=\"search\"><span class=\"si\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M21 21l-4.3-4.3\"/></svg></span>\n"
@@ -378,7 +467,15 @@ def main():
             return None
 
     os.makedirs(os.path.join(OUT, "assets"), exist_ok=True)
+    os.makedirs(os.path.join(OUT, "assets", "mascots"), exist_ok=True)
     os.makedirs(os.path.join(OUT, "s"), exist_ok=True)
+    for mascot_name in MASCOT_ASSETS:
+        mascot_src = os.path.join(SOURCE_DIR, "source_assets", "mascots", mascot_name)
+        mascot_dst = os.path.join(OUT, "assets", "mascots", mascot_name)
+        if not os.path.exists(mascot_src):
+            raise SystemExit(f"Mascot asset not found at {mascot_src}")
+        if os.path.abspath(mascot_src) != os.path.abspath(mascot_dst):
+            shutil.copy2(mascot_src, mascot_dst)
 
     manifest, repos = [], {}
     grand_total = 0.0
@@ -410,7 +507,7 @@ def main():
             "id": cid, "t": s["title"], "r": rkey, "rn": s["repo_name"],
             "fp": snip(s["first_prompt"]), "d": s["updated"] or 0, "f": s["created"] or 0,
             "u": s["n_user"], "a": s["n_asst"], "tl": s["n_tool"], "im": 0,
-            "m": "", "pr": 0, "wt": "", "br": "", "to": s["tok_out"], "sz": 0,
+            "m": s["model"], "pr": 0, "wt": "", "br": "", "to": s["tok_out"], "sz": 0,
             "co": round(s["cost"], 4),
         })
 

@@ -1,8 +1,13 @@
 # Cursor Conversations
 
 A static, no-server browser for your local Cursor chats — grouped by project, with
-transcripts and a **rough** cost estimate. Companion to the Claude Code session browser,
+transcripts and a **rough visible-text cost equivalent**. Companion to the Claude Code session browser,
 same design language.
+
+The header has a three-character Cursor mascot family — Pointer, Caret, and Patch — with
+matched light/dark artwork. Click the character to cycle the family; the selection and
+theme preference are saved locally. The interface is monochrome, while transcript code
+uses the Claude reference terminal colors for semantic states.
 
 ## Use it
 
@@ -17,23 +22,26 @@ Reads Cursor's local SQLite only (no network):
 
 ## ⚠️ Cost is an estimate, NOT a bill
 
-Cursor does **not** store token usage locally — every message's `tokenCount` is `0`, and
-billing is tracked server-side (and never broken down per project). So the cost here is
-**estimated** by tokenizing the *visible* transcript text (~chars÷4) and pricing it at the
-rate in `build_cursor.py` (`PRICE_IN` / `PRICE_OUT`, default Sonnet-class $3/$15 per 1M).
+Cursor's local bubble records currently report zero for both values in `tokenCount`.
+Newer composer records can contain context snapshots, but they are not a complete ledger
+of billed requests. The page therefore **estimates** unique *visible* transcript text
+(~chars÷4) and applies the detected model's rate when possible.
 
-It **excludes the hidden file/codebase context Cursor sends to the model**, so real usage
-is meaningfully higher. Treat it as a ballpark for your own reference — **do not invoice a
-client off it.**
+It cannot reconstruct repeated conversation history, cache reads or writes, hidden
+file/codebase context, plan credits, or every model Cursor may have selected. The real
+charge can be higher or lower. Treat it as a comparison aid — **not billed spend, and not
+something to invoice a client from.** Cursor's usage dashboard is the billing source of
+truth.
 
-For accurate, auditable per-project spend, point Cursor at your own Anthropic API key and
-use a **separate key per client project** — then each key's usage in the Anthropic Console
-*is* that project's exact cost.
+The estimator does count model-generated tool arguments as output and tool results as
+input. It also counts stored reasoning text when Cursor exposes it. Structured code blocks
+that duplicate assistant text are counted only once.
 
 ## Tuning
 
-Edit the two lines at the top of `build_cursor.py`:
+Model-rate profiles live near the top of `build_cursor.py`. Unknown models use the explicit
+fallback:
 ```python
-PRICE_IN, PRICE_OUT = 3.0, 15.0        # $/1M tokens — set to the model you actually run
-RATE_LABEL = "Sonnet-class ($3 in / $15 out per 1M)"
+FALLBACK_PRICE_IN, FALLBACK_PRICE_OUT = 3.0, 15.0
+FALLBACK_RATE_LABEL = "fallback Sonnet-class ($3 in / $15 out per 1M)"
 ```
